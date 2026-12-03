@@ -5,6 +5,7 @@
 #include "analysis/ResultInterpretation.h"
 #include "analysis/WeightingComparison.h"
 #include "application/CommandLine.h"
+#include "application/EvaluationSettings.h"
 #include "application/QueryRun.h"
 #include "evaluation/RetrievalEvaluator.h"
 #include "io/ResultWriter.h"
@@ -36,6 +37,7 @@ void runQueryProcessor(const RunOptions& options, std::ostream& output, std::ist
 // Execute every selected query setting using the prepared collection and judgments.
 void runPreparedAnalysis(const PreparedAnalysis& analysis, std::ostream& output, std::istream& input) {
     const auto& options = analysis.options;
+    validateEvaluationSettings(options);
     const auto& topics = analysis.topics;
     const auto& parser = analysis.parser;
     const auto& collection = analysis.collection;
@@ -48,9 +50,12 @@ void runPreparedAnalysis(const PreparedAnalysis& analysis, std::ostream& output,
         std::chrono::steady_clock::now() - modelStarted).count();
     double processingSeconds = analysis.preparationSeconds + modelSeconds;
     double retrievalSeconds = 0;
-    output << "Loaded " << collection.documents().size() << " documents and "
+    output << "\nIR Engine Query Retrieval and Performance Analysis\n"
+           << "Loaded " << collection.documents().size() << " documents and "
            << collection.terms().size() << " terms.\n"
-           << "Weighting: raw TF * log10(N/df); cosine-normalized documents and queries.\n";
+           << "Baseline weighting: raw TF * log10(N/df); full L2 normalization for documents and queries.\n"
+           << "Logarithmic TF and boosted title weights are optional, separately labeled experiments.\n"
+           << evaluationDescription(options);
 
     for (const auto& warning : analysis.warnings) {
         output << warning << '\n';

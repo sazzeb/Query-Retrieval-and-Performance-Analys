@@ -100,9 +100,12 @@ void ConsolePresenter::showNormalization(
                 << "Cosine = " << formatNumber(example->dotProduct, 9) << " / ("
                 << formatNumber(query.length, 9) << " * "
                 << formatNumber(example->documentLength, 9) << ") = "
-                << formatNumber(example->cosineScore, 9) << '\n';
+                << formatNumber(example->cosineScore, 9) << '\n'
+                << "This is the true cosine, not an unnormalized dot product.\n";
     }
 
+    output_ << "Score safeguard: nonfinite values and excursions beyond [0,1] by more than 1e-12 fail.\n"
+            << "Only negligible boundary drift is clamped; zero scores are not retrieved.\n";
     checkpoint();
 }
 
@@ -117,8 +120,14 @@ void ConsolePresenter::showRanking(
             << statistics.candidateDocuments << '\n'
             << "Positive-score documents: " << statistics.positiveDocuments
             << "; returned after the result limit: " << topic.results.size() << '\n'
-            << "Scores descend; exact ties are resolved by document name.\n"
-            << "Top 10 preview (this preview does not limit saved results):\n";
+            << "Scores descend; exact ties are resolved by document name.\n";
+    if (topic.results.empty()) {
+        output_ << "No positive-score documents were retrieved; this topic has no ranking rows.\n";
+    } else {
+        output_ << "Returned cosine range: " << formatNumber(topic.results.back().cosineScore, 12)
+                << " to " << formatNumber(topic.results.front().cosineScore, 12) << " (valid range: 0 < cosine <= 1).\n";
+    }
+    output_ << "Top 10 preview (this preview does not limit saved results):\n";
     std::vector<std::vector<std::string>> rows;
 
     for (std::size_t position = 0; position < std::min(topic.results.size(), std::size_t{10}); ++position) {
@@ -151,8 +160,12 @@ void ConsolePresenter::showEvaluation(const TopicRun& topic, QueryMode mode, boo
                     << " | R " << formatNumber(topic.metrics->recall, 4)
                     << " | P@" << topic.metrics->cutoff << ' '
                     << formatNumber(topic.metrics->precisionAtCutoff, 4)
+                    << " | R@" << topic.metrics->cutoff << ' '
+                    << formatNumber(topic.metrics->recallAtCutoff, 4)
                     << " | relevant in collection " << topic.metrics->relevantInCollection
                     << '/' << topic.metrics->relevant;
+        } else {
+            output_ << " | Evaluation disabled";
         }
 
         output_ << '\n';
@@ -176,8 +189,11 @@ void ConsolePresenter::showEvaluation(const TopicRun& topic, QueryMode mode, boo
                     << formatPercentage(value)
                     << (denominator == 0 ? " (zero denominator: reported as zero)" : "") << '\n';
         };
+        output_ << "Primary evaluation - entire saved result list:\n";
         equation("Precision", metrics.relevantRetrieved, metrics.retrieved, metrics.precision);
         equation("Recall", metrics.relevantRetrieved, metrics.relevant, metrics.recall);
+        output_ << "Supplementary evaluation - first " << metrics.cutoff << " ranks ("
+                << std::min(metrics.cutoff, metrics.retrieved) << " available):\n";
         equation("P@" + std::to_string(metrics.cutoff), metrics.relevantRetrievedAtCutoff,
             metrics.cutoff, metrics.precisionAtCutoff);
         equation("R@" + std::to_string(metrics.cutoff), metrics.relevantRetrievedAtCutoff,
@@ -189,9 +205,17 @@ void ConsolePresenter::showEvaluation(const TopicRun& topic, QueryMode mode, boo
         }
 
         if (metrics.relevantInCollection < metrics.relevant) {
-            output_ << "Recall ceiling for this collection: " << formatPercentage(
-                static_cast<double>(metrics.relevantInCollection) / static_cast<double>(metrics.relevant))
-                    << ". Missing relevant documents cannot be retrieved.\n";
+            equation("Recall ceiling for this collection", metrics.relevantInCollection,
+                metrics.relevant, metrics.recallCeiling);
+            output_ << metrics.relevant - metrics.relevantInCollection
+                    << " relevant documents are outside the collection; weighting cannot recover missing documents.\n";
+        } else if (metrics.relevant == 0) {
+            output_ << "No relevant judgments: zero recall is a reporting convention, not evidence of collection completeness.\n";
+        }
+        if (detailed) {
+            equation("Supplementary collection recall", metrics.relevantRetrieved,
+                metrics.relevantInCollection, metrics.collectionRecall);
+            output_ << "Low full-list precision can reflect many nonrelevant matches; it is not a cosine calculation error.\n";
         }
     }
 

@@ -4,10 +4,12 @@
 #include "application/QueryApplication.h"
 #include "query/TopicReader.h"
 #include "retrieval/TfIdfModel.h"
+#include "retrieval/CosineScore.h"
 #include "retrieval/VectorSpaceRetriever.h"
 
 #include <algorithm>
 #include <map>
+#include <limits>
 
 using namespace ir::test;
 
@@ -73,6 +75,31 @@ void handlesZeroWeightsAndTies() {
     expect(retriever.search("").empty(), "Empty queries should be empty.");
     expectNear(ir::TfIdfModel(collection).documentLength(collection.documentPosition(42)),
         0.0, "Zero-weight documents must not cause division by zero.");
+}
+
+// Rejects corrupt scores while preserving valid cosines and harmless numerical drift.
+void rejectsInvalidCosinesBeforeClamping() {
+    expectNear(ir::validatedCosineScore(0.42), 0.42, "Valid cosine must remain unchanged.");
+    expect(ir::validatedCosineScore(-5e-13) == 0.0 &&
+        ir::validatedCosineScore(1.0 + 5e-13) == 1.0,
+        "Negligible boundary drift should be corrected.");
+    IndexFixture fixture;
+    const auto collection = fixture.read();
+    std::istringstream stopwords;
+    const ir::TextParser parser(stopwords);
+    const ir::VectorSpaceRetriever retriever(collection, parser);
+    const auto document = retriever.search("cat").front().documentId;
+    for (const double score : {-0.01, 1.01, std::numeric_limits<double>::infinity(),
+            -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()}) {
+        expectThrows([&] { ir::validatedCosineScore(score); },
+            "Invalid values must not be silently clamped or discarded.");
+        auto query = retriever.prepareQuery("cat");
+        query.terms.front().normalizedWeight = score;
+        expectThrows([&] { retriever.searchPrepared(query); },
+            "Retrieval must validate accumulated scores before filtering positive matches.");
+        expectThrows([&] { retriever.explainDocument(query, document); },
+            "Worked explanations must reject the same invalid scores as retrieval.");
+    }
 }
 
 // Calculates reference scores independently using forward document vectors and extended precision.
@@ -262,7 +289,8 @@ int main(int argumentCount, char* arguments[]) {
     std::vector<std::pair<std::string, std::function<void()>>> tests{
         {"Hand-calculated cosine scores", matchesHandCalculatedCosines},
         {"Query TF and top K", countsQueryFrequencyAndLimitsResults},
-        {"Zero weights and deterministic ties", handlesZeroWeightsAndTies}
+        {"Zero weights and deterministic ties", handlesZeroWeightsAndTies},
+        {"Cosine validation before clamping", rejectsInvalidCosinesBeforeClamping}
     };
 
     if (argumentCount == 2) {

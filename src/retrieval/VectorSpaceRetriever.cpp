@@ -1,5 +1,6 @@
 // This module retrieves documents through inverted lists and normalized cosine scoring.
 #include "retrieval/VectorSpaceRetriever.h"
+#include "retrieval/CosineScore.h"
 
 #include <algorithm>
 #include <cmath>
@@ -117,10 +118,11 @@ std::vector<SearchResult> VectorSpaceRetriever::searchPrepared(
     results.reserve(scores.size());
 
     for (const auto& [position, score] : scores) {
-        if (score > 0.0) {
+        const double cosine = validatedCosineScore(score);
+        if (cosine > 0.0) {
             const auto& document = collection_.documents()[position];
             results.push_back({
-                document.identifier, document.name, std::clamp(score, 0.0, 1.0)
+                document.identifier, document.name, cosine
             });
         }
     }
@@ -178,7 +180,7 @@ DocumentExplanation VectorSpaceRetriever::explainDocument(
         explanation.cosineScore += contribution;
     }
 
-    explanation.cosineScore = std::clamp(explanation.cosineScore, 0.0, 1.0);
+    explanation.cosineScore = validatedCosineScore(explanation.cosineScore);
     return explanation;
 }
 

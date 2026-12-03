@@ -1,5 +1,6 @@
 // Prepares validated inputs and describes the methods used throughout each analysis.
 #include "analysis/AnalysisService.h"
+#include "application/EvaluationSettings.h"
 #include "application/ResourceInputs.h"
 #include "index/IndexReader.h"
 #include "input/CollectionBuilder.h"
@@ -47,6 +48,7 @@ void validateRoles(const RunOptions& options) {
 // Validates settings, loads resources, and assembles inputs before retrieval begins.
 PreparedAnalysis prepareAnalysis(const RunOptions& options, std::ostream& output) {
     const auto started = Clock::now();
+    validateEvaluationSettings(options);
 
     if (options.modes.empty() || options.evaluationCutoff == 0 ||
         std::set<QueryMode>(options.modes.begin(), options.modes.end()).size() != options.modes.size()) {
@@ -167,7 +169,8 @@ std::string analysisDescription(const PreparedAnalysis& analysis) {
                 << "IDF uses the collection document count and document frequencies; unseen query terms are ignored.\n"
                 << "Document norms include all indexed terms. Zero-length vectors produce no positive results.\n"
                 << "Ranking: positive cosine scores descending; ties use document name ascending.\n"
-                << "Four-column ranking format: TOPIC<TAB>DOCUMENT<TAB>RANK<TAB>COSINE_VALUE; rank restarts at 1.\n"
+                << "Scores must be finite and within [0,1]; only boundary drift up to 1e-12 is clamped.\n"
+                << "Four-column ranking format: TOPIC<TAB>DOCUMENT<TAB>UNIQUE#<TAB>COSINE_VALUE; rank restarts at 1.\n"
                 << "vsm_output.txt uses title when all settings run, otherwise the selected setting.\n"
                 << "Sample output demonstrates the format; different sample topics do not define expected scores.\n"
                 << "Stopwords: " << options.stopwordsFile.string() << "\nSettings:";
@@ -183,9 +186,7 @@ std::string analysisDescription(const PreparedAnalysis& analysis) {
                 << (options.evaluateResults ? options.judgmentsFile.string() : "unavailable (no judgments)")
                 << '\n';
 
-    if (options.evaluateResults) {
-        description << "Evaluation cutoff: " << options.evaluationCutoff << '\n';
-    }
+    description << evaluationDescription(options);
 
     description << "Output: " << options.outputDirectory.string() << '\n'
                 << "Input preparation time (includes indexing): " << analysis.preparationSeconds << " seconds\n"

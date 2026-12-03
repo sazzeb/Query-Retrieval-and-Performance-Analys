@@ -134,6 +134,25 @@ void presentsEveryStageWithoutChangingFiles() {
     expect(automatic.str().find("Precision = 1 / 2 = 50.000%") != std::string::npos &&
         automatic.str().find("Recall = 1 / 2 = 50.000%") != std::string::npos,
         "Evaluation must display arithmetic from actual relevance judgments.");
+    expect(automatic.str().find("P@10 = 1 / 10 = 10.000%") != std::string::npos &&
+        automatic.str().find("R@10 = 1 / 2 = 50.000%") != std::string::npos &&
+        automatic.str().find("first 10 ranks (2 available)") != std::string::npos,
+        "Fewer matches must not change the fixed K denominator or conceal the available count.");
+    expect(automatic.str().find("Recall ceiling for this collection = 1 / 2 = 50.000%") != std::string::npos,
+        "Coverage limits must show the indexed and complete relevance totals.");
+    expect(automatic.str().find("Returned cosine range:") != std::string::npos &&
+        automatic.str().find("Ranking validation passed:") != std::string::npos &&
+        automatic.str().find("UNIQUE# counts 1, 2, 3") != std::string::npos,
+        "Console evidence must distinguish numeric validation from output row numbering.");
+    expect(countOccurrences(automatic.str(), "PRIMARY:") == 1 &&
+        countOccurrences(automatic.str(), "SUPPLEMENTARY:") == 1 &&
+        automatic.str().find("topic\tsetting\tprecision") == std::string::npos,
+        "Readable comparison tables should not be duplicated as raw report tables.");
+    expect(concise.str().find("Primary evaluation: precision and recall over all positive-score") != std::string::npos &&
+        concise.str().find("Supplementary evaluation: P@10 and R@10") != std::string::npos &&
+        concise.str().find(" | R@10 ") != std::string::npos &&
+        concise.str().find("Saved main ranking (title)") != std::string::npos,
+        "Concise execution must retain evaluation scope and main output identification.");
     expect(automatic.str().find("50.000%") != std::string::npos &&
         automatic.str().find("Recall ceiling") != std::string::npos &&
         automatic.str().find("Macro averages") != std::string::npos,
@@ -153,6 +172,25 @@ void presentsEveryStageWithoutChangingFiles() {
     expect(countOccurrences(selected.str(), "[3/9]") == 3 &&
         selected.str().find("Worked example:") == std::string::npos,
         "Selected-topic detail must apply to that topic in each setting.");
+}
+
+// Confirms limited evaluation uses the saved ranking and reports its scope accurately.
+void explainsLimitedRankingEvaluation() {
+    PresentationFixture fixture;
+    fixture.options.maximumResults = 1;
+    fixture.options.evaluationCutoff = 1;
+    fixture.options.modes = {ir::QueryMode::title};
+    std::istringstream input;
+    std::ostringstream console;
+    ir::runQueryProcessor(fixture.options, console, input);
+    const auto scope = "Primary evaluation: precision and recall over the saved top 1 positive-score documents";
+    expect(console.str().find(scope) != std::string::npos &&
+        readFile(fixture.options.outputDirectory / "analysis_summary.txt").find(scope) != std::string::npos,
+        "Console and saved explanation must identify the same limited evaluation scope.");
+    expect(console.str().find("Precision = 1 / 1 = 100.000%") != std::string::npos &&
+        console.str().find("Recall = 1 / 2 = 50.000%") != std::string::npos &&
+        console.str().find("P@1 = 1 / 1 = 100.000%") != std::string::npos,
+        "Limited evaluation must use saved hits while preserving the complete recall denominator.");
 }
 
 // Checks paused execution, closed input fallback, and cancellation before saving.
@@ -228,6 +266,7 @@ int main() {
     return runTests({
         {"Actual preprocessing, weights and document contributions", exposesActualWeightsAndContributions},
         {"All presentation stages and unchanged saved results", presentsEveryStageWithoutChangingFiles},
+        {"Limited ranking scope and arithmetic", explainsLimitedRankingEvaluation},
         {"Interactive pauses, EOF and cancellation", supportsPausingClosedInputAndCancellation},
         {"CLI validation and unevaluated presentation", validatesOptionsAndSupportsUnevaluatedRuns}
     });

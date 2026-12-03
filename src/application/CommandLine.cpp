@@ -1,5 +1,6 @@
 // This module validates batch options and explains supported program settings.
 #include "application/CommandLine.h"
+#include "application/EvaluationSettings.h"
 #include "io/TextFile.h"
 
 #include <limits>
@@ -101,6 +102,7 @@ RunOptions parseCommandLine(const std::vector<std::string>& arguments) {
         throw std::invalid_argument("--detail-topic requires auto or step presentation.");
     }
 
+    validateEvaluationSettings(options);
     return options;
 }
 
@@ -123,7 +125,8 @@ void printUsage(std::ostream& output) {
         << "  --output DIRECTORY   Result destination; default: project-root/output\n"
         << "  --mode MODE          all, title, title-description, or title-narrative\n"
         << "  --top-k NUMBER       Maximum results per topic; 0 means all positive scores\n"
-        << "  --cutoff NUMBER      Positive precision/recall cutoff; default: 10\n"
+        << "  --cutoff NUMBER      Supplementary P@K/R@K cutoff; default: 10\n"
+        << "                       Must not exceed a positive --top-k when evaluating\n"
         << "  --no-evaluation      Retrieve without opening relevance judgments\n"
         << "  --presentation MODE off, auto, or step; default: auto\n"
         << "  --detail-topic ID    Explain this topic in every mode, or all; default: first\n"
@@ -137,7 +140,8 @@ void printUsage(std::ostream& output) {
         << "Step mode: Enter continues; q cancels before saving. Closed input uses auto.\n"
         << "The console shows top 10; --top-k controls the saved/evaluated result count.\n"
         << "Detailed tables preview up to 40 terms; every term contributes to scoring.\n"
-        << "Each results row is TOPIC<TAB>DOCUMENT<TAB>RANK<TAB>COSINE_VALUE.\n"
+        << "Primary precision and recall use the same saved list; P@K and R@K use its first K ranks.\n"
+        << "Each results row is TOPIC<TAB>DOCUMENT<TAB>UNIQUE#<TAB>COSINE_VALUE.\n"
         << "Ranks start at 1 per topic; equal scores sort by document name.\n"
         << "Out-of-vocabulary terms are ignored; zero-length queries return no results.\n"
         << "Recall uses all relevant qrels documents, including any outside the index.\n"

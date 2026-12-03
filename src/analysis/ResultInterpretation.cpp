@@ -76,6 +76,19 @@ std::string interpretResults(const std::vector<QueryRun>& runs) {
                << '\t' << 100.0 * m.recallAtCutoff << '\t' << 100.0 * m.meanAveragePrecision << '\n';
     }
 
+    report << interpretFindings(runs);
+    return report.str();
+}
+
+// Builds concise conclusions from measured differences while preserving tied winners.
+std::string interpretFindings(const std::vector<QueryRun>& runs) {
+    if (runs.empty() || runs.front().topics.empty() || !runs.front().topics.front().metrics) {
+        return "Retrieval counts and timings alone cannot establish retrieval quality.\n";
+    }
+    std::ostringstream report;
+    report.imbue(std::locale::classic());
+    report << std::fixed << std::setprecision(3) << "\nMeasured findings\n";
+
     // Finds the title baseline before describing changes from additional fields.
     const auto titleRun = std::find_if(runs.begin(), runs.end(), [](const QueryRun& run) {
         return run.mode == QueryMode::title;
@@ -96,10 +109,11 @@ std::string interpretResults(const std::vector<QueryRun>& runs) {
                 report << "\nQuery " << topic.topicId << ", " << queryModeName(run.mode) << " versus title:\n"
                        << "Retrieved " << original.retrieved << " -> " << current.retrieved
                        << "; relevant retrieved " << original.relevantRetrieved << " -> " << current.relevantRetrieved
-                       << "; precision " << change(current.precision - original.precision)
+                       << ".\nPrimary precision " << change(current.precision - original.precision)
                        << "; recall " << change(current.recall - original.recall)
-                       << "; P@" << current.cutoff << ' ' << change(current.precisionAtCutoff - original.precisionAtCutoff)
-                       << "; AP " << change(current.averagePrecision - original.averagePrecision) << ".\n";
+                       << ".\nSupplementary P@" << current.cutoff << ' ' << change(current.precisionAtCutoff - original.precisionAtCutoff)
+                       << "; R@" << current.cutoff << ' ' << change(current.recallAtCutoff - original.recallAtCutoff)
+                       << ".\nSaved-ranking AP " << change(current.averagePrecision - original.averagePrecision) << ".\n";
                 if (current.retrieved > original.retrieved && current.relevantRetrieved == original.relevantRetrieved) {
                     report << "Expansion added results without increasing relevant hits in the saved list.\n";
                 }

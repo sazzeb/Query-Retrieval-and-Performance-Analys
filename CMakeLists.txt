@@ -46,6 +46,7 @@ add_library(ir_query_core STATIC
     src/analysis/ResultInterpretation.cpp
     src/analysis/WeightingComparison.cpp
     src/application/CommandLine.cpp
+    src/application/EvaluationSettings.cpp
     src/application/QueryApplication.cpp
     src/application/RunSummary.cpp
     src/application/ResourceInputs.cpp
@@ -69,6 +70,7 @@ add_library(ir_query_core STATIC
     src/query/QueryTopic.cpp
     src/query/TopicReader.cpp
     src/retrieval/TfIdfModel.cpp
+    src/retrieval/CosineScore.cpp
     src/retrieval/WeightingScheme.cpp
     src/retrieval/VectorSpaceRetriever.cpp
     src/text/PorterStemmer.cpp

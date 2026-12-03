@@ -3,12 +3,14 @@
 #include "application/RunSummary.h"
 
 #include <array>
+#include <cmath>
 #include <fstream>
 #include <iomanip>
 #include <locale>
 #include <stdexcept>
 #include <string>
 #include <system_error>
+#include <unordered_set>
 
 namespace ir {
 namespace {
@@ -151,6 +153,30 @@ void validateDestinations(
     }
 }
 
+// Verifies ranking integrity before clearing any previously saved output contents.
+void validateRanking(const TopicRun& topic) {
+    std::unordered_set<Identifier> identifiers;
+    std::unordered_set<std::string> names;
+    const SearchResult* previous = nullptr;
+    if (topic.topicId.empty() || topic.topicId.find_first_of("\t\r\n") != std::string::npos) {
+        throw std::invalid_argument("A ranking requires a valid single-column topic identifier.");
+    }
+    for (const auto& result : topic.results) {
+        if (!std::isfinite(result.cosineScore) || result.cosineScore <= 0.0 || result.cosineScore > 1.0) {
+            throw std::invalid_argument("Saved cosine scores must be finite, positive and no greater than one.");
+        }
+        if (result.documentName.empty() || result.documentName.find_first_of("\t\r\n") != std::string::npos ||
+            !identifiers.insert(result.documentId).second || !names.insert(result.documentName).second) {
+            throw std::invalid_argument("A ranking requires unique documents with single-column names.");
+        }
+        if (previous && (result.cosineScore > previous->cosineScore ||
+            (result.cosineScore == previous->cosineScore && result.documentName < previous->documentName))) {
+            throw std::invalid_argument("Rankings must descend by cosine, with document names resolving ties.");
+        }
+        previous = &result;
+    }
+}
+
 // Writes four ranking columns and restarts rank numbering for each query.
 void writeRankings(const std::filesystem::path& path, const QueryRun& run) {
     auto output = openOutput(path);
@@ -250,6 +276,7 @@ void ResultWriter::write(
             if (topic.metrics.has_value() != evaluated) {
                 throw std::invalid_argument("Evaluation must be consistent across a batch.");
             }
+            validateRanking(topic);
         }
     }
 

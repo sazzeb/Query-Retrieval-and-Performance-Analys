@@ -1,5 +1,6 @@
 // Summarizes prepared analysis settings for the final native confirmation dialog.
 #include "analysis/AnalysisService.h"
+#include "application/EvaluationSettings.h"
 
 #include <sstream>
 
@@ -20,7 +21,8 @@ std::string analysisPreview(const PreparedAnalysis& analysis) {
     preview << "\nResults per query: "
             << (options.maximumResults == 0 ? "all positive matches" : std::to_string(options.maximumResults))
             << "\nQuality evaluation: " << (options.evaluateResults ? "precision, recall, AP and MAP" : "unavailable; no judgments")
-            << "\nWeighting experiments: " << (options.compareWeighting ? "four schemes" : "baseline only")
+            << '\n' << evaluationDescription(options)
+            << "Weighting experiments: " << (options.compareWeighting ? "four schemes" : "baseline only")
             << "\n\nPrepared query preview:\n";
     for (std::size_t index = 0; index < analysis.topics.size() && index < 5; ++index) {
         const auto& topic = analysis.topics[index];

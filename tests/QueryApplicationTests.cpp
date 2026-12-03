@@ -3,9 +3,11 @@
 #include "TestSupport.h"
 #include "application/CommandLine.h"
 #include "application/QueryApplication.h"
+#include "io/ResultWriter.h"
 #include "query/TopicReader.h"
 
 #include <algorithm>
+#include <limits>
 
 using namespace ir::test;
 
@@ -65,10 +67,52 @@ void validatesCommandLineArguments() {
     for (const auto& arguments : std::vector<std::vector<std::string>>{
             {"--bad"}, {"--index"}, {"--top-k", "-1"}, {"--cutoff", "0"},
             {"--top-k", "2x"}, {"--mode", "description"},
+            {"--top-k", "5"}, {"--top-k", "5", "--cutoff", "10"},
             {"--mode", "title", "--mode", "all"},
             {"--no-evaluation", "--qrels", "qrels.txt"},
             {"--index", "--output", "result"}}) {
         expectThrows([&] { ir::parseCommandLine(arguments); }, "Invalid options should fail.");
+    }
+    expect(ir::parseCommandLine({"--top-k", "5", "--cutoff", "5"}).maximumResults == 5,
+        "Equal result and evaluation limits must be accepted.");
+    expect(ir::parseCommandLine({"--top-k", "1", "--no-evaluation"}).maximumResults == 1,
+        "Unevaluated retrieval should not be constrained by an unused cutoff.");
+}
+
+// Preserves prior output when configured limits or supplied ranking records are invalid.
+void rejectsInvalidSettingsAndRankingsBeforeClearing() {
+    TemporaryDirectory directory;
+    ir::RunOptions options;
+    options.outputDirectory = directory.path() / "results";
+    const auto destination = options.outputDirectory / "vsm_output.txt";
+    writeFile(destination, "previous valid results");
+    options.maximumResults = 5;
+    std::ostringstream console;
+    expectThrows([&] { ir::runQueryProcessor(options, console); },
+        "Direct application callers must also reject a cutoff exceeding the saved limit.");
+    expect(console.str().empty(), "Invalid evaluation settings must fail before loading inputs.");
+
+    const std::vector<std::vector<ir::SearchResult>> invalidRankings{
+        {{1, "A", std::numeric_limits<double>::quiet_NaN()}},
+        {{1, "A", std::numeric_limits<double>::infinity()}},
+        {{1, "A", 1.01}}, {{1, "A", 0.0}}, {{1, "A", -0.1}},
+        {{1, "A", 0.2}, {2, "B", 0.4}},
+        {{1, "B", 0.4}, {2, "A", 0.4}},
+        {{1, "A", 0.4}, {1, "B", 0.2}},
+        {{1, "A", 0.4}, {2, "A", 0.2}},
+        {{1, "broken\tname", 0.4}}
+    };
+    for (const auto& ranking : invalidRankings) {
+        ir::TopicRun topic;
+        topic.topicId = "1";
+        topic.results = ranking;
+        expectThrows([&] {
+            ir::ResultWriter().write(options.outputDirectory, {{ir::QueryMode::title, {topic}}}, {});
+        }, "Malformed rankings must fail before clearing prior output.");
+        expect(readFile(destination) == "previous valid results",
+            "Validation failures must preserve the previous main ranking.");
+        expect(!std::filesystem::exists(options.outputDirectory / ".query-output.lock"),
+            "Invalid rankings must not begin an output transaction.");
     }
 }
 
@@ -201,6 +245,7 @@ int main() {
     return runTests({
         {"Topic fields and malformed topics", parsesTopicFieldsWithoutMetadata},
         {"Command line validation", validatesCommandLineArguments},
+        {"Settings and ranking validation before clearing", rejectsInvalidSettingsAndRankingsBeforeClearing},
         {"Batch output and input protection", runsBatchAndProtectsExistingResults},
         {"Retrieval without evaluation", supportsRetrievalWithoutEvaluation}
     });

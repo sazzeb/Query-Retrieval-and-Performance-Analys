@@ -181,16 +181,21 @@ void ConsolePresenter::beforeSaving(const std::filesystem::path& directory) {
 void ConsolePresenter::showSaved(
     const std::filesystem::path& directory, const std::vector<QueryRun>& runs,
     double processingSeconds, double elapsedSeconds) {
-    if (!enabled()) {
-        return;
-    }
-
     output_ << "Saved main ranking (" << queryModeName(primaryRun(runs).mode) << "): "
             << std::filesystem::absolute(directory / "vsm_output.txt").string() << '\n';
 
+    output_ << "Ranking validation passed: finite positive cosine scores <= 1; descending order; unique documents.\n"
+            << "Four TAB-separated columns: TOPIC, DOCUMENT, UNIQUE#, COSINE_VALUE.\n"
+            << "UNIQUE# counts 1, 2, 3, ... separately for each topic; cosine is the final column.\n";
+
     for (const auto& run : runs) {
-        output_ << "Saved: " << std::filesystem::absolute(directory /
-            (std::string(queryModeFileStem(run.mode)) + "_results.txt")).string() << '\n';
+        std::size_t resultCount = 0;
+        for (const auto& topic : run.topics) {
+            resultCount += topic.results.size();
+        }
+        output_ << "Saved " << resultCount << " ranking rows (" << queryModeName(run.mode) << "): "
+                << std::filesystem::absolute(directory /
+                    (std::string(queryModeFileStem(run.mode)) + "_results.txt")).string() << '\n';
     }
 
     if (runs.front().topics.front().metrics) {
