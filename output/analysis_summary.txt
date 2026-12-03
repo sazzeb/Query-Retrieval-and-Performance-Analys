@@ -1,0 +1,169 @@
+IR Engine Query Retrieval and Performance Analysis
+
+Query file: /Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/cmake-build-debug/resources/queries/topics.txt
+Queries: 4
+Collection: /Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/cmake-build-debug/resources/index
+Documents: 5368
+Vocabulary: 32645
+Weighting: raw TF * log10(N/df); full L2 document and query normalization.
+Preprocessing: lowercase ASCII letters; punctuation separates tokens; discard tokens containing digits; remove stopwords before Porter stemming. Identical processing is used for queries and uploaded documents.
+Query fields: title; title + description; title + narrative. Narrative mode excludes description.
+Default field weighting is equal; repeated terms across fields increase raw TF.
+IDF uses the collection document count and document frequencies; unseen query terms are ignored.
+Document norms include all indexed terms. Zero-length vectors produce no positive results.
+Ranking: positive cosine scores descending; ties use document name ascending.
+Four-column ranking format: TOPIC<TAB>DOCUMENT<TAB>RANK<TAB>COSINE_VALUE; rank restarts at 1.
+vsm_output.txt uses title when all settings run, otherwise the selected setting.
+Sample output demonstrates the format; different sample topics do not define expected scores.
+Stopwords: /Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/cmake-build-debug/resources/text/stoplist.txt
+Settings: title title-description title-narrative
+Saved results per query: all positive scores
+Evaluation: /Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/cmake-build-debug/resources/queries/main.qrels
+Evaluation cutoff: 10
+Output: /Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/output
+Input preparation time (includes indexing): 0.43038 seconds
+Collection indexing time: 0 seconds
+Weighting experiments: disabled
+Managed outputs are emptied when saving begins; unused reports are removed after saving.
+A save failure after clearing cannot restore previous report contents.
+
+Data structures and design
+CollectionIndex: vectors of documents, terms and postings; hash maps for direct ID/name lookup.
+IndexReader: cross-checks forward and inverted term frequencies before retrieval.
+TextParser / PorterStemmer: shared normalization with a hash set for stopword membership.
+TopicReader / QueryTopic: structured query records retain title, description and narrative.
+TfIdfModel: caches collection IDFs and complete document norms once per model.
+VectorSpaceRetriever: ordered query-term counts and sparse score hash map; traverses only matching inverted lists.
+Sorting: full ordering for all results; partial sorting for a requested top K.
+RelevanceJudgments: topic/document hash maps support evaluation lookups.
+RetrievalEvaluator: precision, recall, AP and coverage use original judgments without modifying them.
+ResultWriter: input protection and output locking precede clearing and publishing reports.
+
+Query identifiers: 352 353 354 359
+Notice: Query 352: 381 judged documents are outside this collection. Recall still uses all relevant judgments.
+Notice: Query 353: 140 judged documents are outside this collection. Recall still uses all relevant judgments.
+Notice: Query 354: 197 judged documents are outside this collection. Recall still uses all relevant judgments.
+Notice: Query 359: 178 judged documents are outside this collection. Recall still uses all relevant judgments.
+Prepared query preview (up to five queries):
+Query 352
+Title: British Chunnel impact
+Description: What impact has the Chunnel had on the British economy and/or 
+the life style of the British?
+Narrative: Documents discussing the following issues are relevant:
+
+ - projected and actual impact on the life styles of the British 
+ - Long term changes to eco
+Query 353
+Title: Antarctica exploration
+Description: Identify systematic explorations and scientific investigations
+of Antarctica, current or planned.
+Narrative: Documents discussing the following issues are relevant:
+
+ - systematic explorations and scientific investigations of Antarctica
+   (e.g., seismology, 
+Query 354
+Title: journalist risks
+Description: Identify instances where a journalist has been put at risk (e.g.,
+killed, arrested or taken hostage) in the performance of his work.
+Narrative: Any document identifying an instance where a journalist or 
+correspondent has been killed, arrested or taken hostage in the 
+performance of his work i
+Query 359
+Title: mutual fund predictors
+Description: Are there reliable and consistent predictors of
+mutual fund performance?
+Narrative: A document must contain at least one factor 
+such as: rankings, risks, yields, or costs,
+and fund performance to be relevant.  
+Documents that discuss
+Input provenance (absolute paths and byte sizes):
+/Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/cmake-build-debug/resources/queries/topics.txt	1751 bytes
+/Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/cmake-build-debug/resources/text/stoplist.txt	3284 bytes
+/Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/cmake-build-debug/resources/queries/main.qrels	160355 bytes
+/Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/cmake-build-debug/resources/index/doc_dictionary.txt	83674 bytes
+/Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/cmake-build-debug/resources/index/text_dictionary.txt	431473 bytes
+/Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/cmake-build-debug/resources/index/forward_index.txt	6516249 bytes
+/Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/cmake-build-debug/resources/index/inverted_index.txt	6140766 bytes
+Baseline IDF and document normalization setup: 0.026206 seconds
+Query processing and evaluation time: 0.024446 seconds
+Additional weighting experiment time: 0.000000 seconds
+Timing excludes graphical selection, preview confirmation, and presentation waits.
+Per-query timings and work counts: query_performance.txt. Timings vary between runs.
+
+Results interpretation
+Main ranking setting: title. Separate ranking files retain each selected setting.
+Precision uses the entire saved list. P@K divides relevant hits in the first K ranks by K.
+Recall and AP use ALL relevant judgments, including documents outside the collection.
+AP sums precision at each relevant rank and divides by all relevant judgments.
+MAP is the mean AP across every query, including zero-result queries.
+If a result limit is selected, AP uses that truncated ranking; unretrieved documents contribute zero.
+Unjudged documents are nonrelevant. Undefined zero-denominator metrics are reported as zero.
+Collection recall is supplementary: relevant retrieved / relevant indexed.
+
+Collection coverage and maximum possible recall
+topic	relevant_in_judgments	relevant_indexed	relevant_missing	recall_ceiling_percent
+352	52	2	50	3.846
+353	22	10	12	45.455
+354	25	9	16	36.000
+359	6	1	5	16.667
+Missing documents cannot be recovered by changing weights. Keep the assigned collection and judgments unchanged.
+
+Query-setting comparison (percentages)
+topic	setting	precision	recall	P@K	R@K	AP	collection_recall
+352	title	0.180	3.846	0.000	0.000	0.009	100.000
+353	title	5.600	31.818	70.000	31.818	30.455	70.000
+354	title	1.345	24.000	50.000	20.000	11.111	66.667
+359	title	0.115	16.667	0.000	0.000	1.282	100.000
+352	title-description	0.106	3.846	0.000	0.000	0.007	100.000
+353	title-description	0.426	36.364	70.000	31.818	31.292	80.000
+354	title-description	0.337	32.000	40.000	16.000	16.372	88.889
+359	title-description	0.067	16.667	0.000	0.000	1.042	100.000
+352	title-narrative	0.053	3.846	0.000	0.000	0.122	100.000
+353	title-narrative	0.295	45.455	80.000	36.364	39.714	100.000
+354	title-narrative	0.377	32.000	50.000	20.000	18.577	88.889
+359	title-narrative	0.037	16.667	0.000	0.000	0.617	100.000
+
+Macro averages (percentages; each query has equal weight)
+setting	queries	precision	recall	P@K	R@K	MAP
+title	4	1.810	19.083	30.000	12.955	10.714
+title-description	4	0.234	22.219	27.500	11.955	12.178
+title-narrative	4	0.190	24.492	32.500	14.091	14.757
+
+Query 352, title-description versus title:
+Retrieved 1113 -> 1886; relevant retrieved 2 -> 2; precision -0.074 percentage points; recall +0.000 percentage points; P@10 +0.000 percentage points; AP -0.002 percentage points.
+Expansion added results without increasing relevant hits in the saved list.
+All relevant indexed documents were retrieved; recall has reached the collection ceiling.
+
+Query 353, title-description versus title:
+Retrieved 125 -> 1877; relevant retrieved 7 -> 8; precision -5.174 percentage points; recall +4.545 percentage points; P@10 +0.000 percentage points; AP +0.837 percentage points.
+
+Query 354, title-description versus title:
+Retrieved 446 -> 2376; relevant retrieved 6 -> 8; precision -1.009 percentage points; recall +8.000 percentage points; P@10 -10.000 percentage points; AP +5.261 percentage points.
+
+Query 359, title-description versus title:
+Retrieved 873 -> 1486; relevant retrieved 1 -> 1; precision -0.047 percentage points; recall +0.000 percentage points; P@10 +0.000 percentage points; AP -0.240 percentage points.
+Expansion added results without increasing relevant hits in the saved list.
+All relevant indexed documents were retrieved; recall has reached the collection ceiling.
+
+Query 352, title-narrative versus title:
+Retrieved 1113 -> 3788; relevant retrieved 2 -> 2; precision -0.127 percentage points; recall +0.000 percentage points; P@10 +0.000 percentage points; AP +0.114 percentage points.
+Expansion added results without increasing relevant hits in the saved list.
+All relevant indexed documents were retrieved; recall has reached the collection ceiling.
+
+Query 353, title-narrative versus title:
+Retrieved 125 -> 3395; relevant retrieved 7 -> 10; precision -5.305 percentage points; recall +13.636 percentage points; P@10 +10.000 percentage points; AP +9.259 percentage points.
+All relevant indexed documents were retrieved; recall has reached the collection ceiling.
+
+Query 354, title-narrative versus title:
+Retrieved 446 -> 2124; relevant retrieved 6 -> 8; precision -0.969 percentage points; recall +8.000 percentage points; P@10 +0.000 percentage points; AP +7.466 percentage points.
+
+Query 359, title-narrative versus title:
+Retrieved 873 -> 2723; relevant retrieved 1 -> 1; precision -0.078 percentage points; recall +0.000 percentage points; P@10 +0.000 percentage points; AP -0.665 percentage points.
+Expansion added results without increasing relevant hits in the saved list.
+All relevant indexed documents were retrieved; recall has reached the collection ceiling.
+
+Highest mean full-list precision: title
+Highest mean recall: title-narrative
+Highest mean P@K: title-narrative
+Highest MAP: title-narrative
+These observations describe this collection and these queries; they do not establish a universal best setting.
