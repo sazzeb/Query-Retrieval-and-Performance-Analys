@@ -26,7 +26,7 @@ Primary precision divides by actual retrieved count; P@K divides by K, even with
 Both recall measures divide by ALL relevant judgments, including documents outside the collection.
 Every selected query setting uses these same scopes and denominators.
 Output: /Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/output
-Input preparation time (includes indexing): 0.396813 seconds
+Input preparation time (includes indexing): 0.81235 seconds
 Collection indexing time: 0 seconds
 Weighting experiments: disabled
 Managed outputs are emptied when saving begins; unused reports are removed after saving.
@@ -89,8 +89,8 @@ Input provenance (absolute paths and byte sizes):
 /Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/cmake-build-debug/resources/index/text_dictionary.txt	431473 bytes
 /Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/cmake-build-debug/resources/index/forward_index.txt	6516249 bytes
 /Users/samul/CLionProjects/Samuel_Eko_IR_Engines_Project_3/cmake-build-debug/resources/index/inverted_index.txt	6140766 bytes
-Baseline IDF and document normalization setup: 0.025796 seconds
-Query processing and evaluation time: 0.023607 seconds
+Baseline IDF and document normalization setup: 0.054062 seconds
+Query processing and evaluation time: 0.047548 seconds
 Additional weighting experiment time: 0.000000 seconds
 Timing excludes graphical selection, preview confirmation, and presentation waits.
 Per-query timings and work counts: query_performance.txt. Timings vary between runs.
